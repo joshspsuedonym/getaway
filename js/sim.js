@@ -92,9 +92,17 @@
   };
 
   // ---------- New game ----------
-  GA.newGame = function (seed) {
+  // Difficulty changes how much evidence a warrant needs, how often juries convict and the starting money.
+  GA.LEVELS = {
+    easy: { name: 'Easy', desc: 'More starting money. Evidence builds more slowly, crews often escape when a job goes wrong, and juries convict less often.', warrant: 120, conv: -0.12, cash: 1.5, ev: 0.75, escape: 0.5 },
+    normal: { name: 'Normal', desc: 'The game as designed.', warrant: 100, conv: 0, cash: 1, ev: 1, escape: 0 },
+    hard: { name: 'Hard', desc: 'Less money. Evidence builds faster and juries convict more often.', warrant: 90, conv: 0.08, cash: 0.7, ev: 1.15, escape: 0 },
+  };
+  GA.level = s => GA.LEVELS[s.level] || GA.LEVELS.normal;
+  GA.newGame = function (seed, level) {
     seed = (seed >>> 0) || ((Math.random() * 1e9) >>> 0);
-    const s = { v: 1, seed, rs: seed, week: 1, dirty: 20000, clean: 10000, alert: 8, rep: 0, nextId: 1, fenceCut: 0, fenceChaos: 0, taskForce: 0, patrolCut: 0, mayor: null,
+    const L = GA.LEVELS[level] || GA.LEVELS.normal;
+    const s = { v: 1, seed, rs: seed, level: GA.LEVELS[level] ? level : 'normal', week: 1, dirty: Math.round(20000 * L.cash), clean: Math.round(10000 * L.cash), alert: 8, rep: 0, nextId: 1, fenceCut: 0, fenceChaos: 0, taskForce: 0, patrolCut: 0, mayor: null,
       gear: {}, lawyer: false, laundered: 0, crew: [], jobs: [], inspectors: [], plans: [], log: [], recruits: [], events: [], seen: {}, stats: { jobs: 0, ok: 0, arrests: 0, earned: 0 }, over: null };
     GA.useRand(s);
     const city = GA.makeCity(R);
@@ -286,7 +294,7 @@
       s.alert = clamp(s.alert + heat / 2.6, 0, 100);
       for (const c of team) {
         const stealth = GA.skillOf(s, c, 'stealth');
-        c.evidence += Math.round(t.ev * a.ev * em * (outcome !== 'clean' && forensic ? 1.4 : 1) * (1 - stealth / 12));
+        c.evidence += Math.round(GA.level(s).ev * t.ev * a.ev * em * (outcome !== 'clean' && forensic ? 1.4 : 1) * (1 - stealth / 12));
         c.stress = clamp(c.stress + rint(6, 14) * (outcome === 'clean' ? 1 : 1.8), 0, 100);
       }
       if (outcome === 'clean' || outcome === 'messy') {
@@ -306,7 +314,7 @@
         c.hurt = rint(2, 4); say(`${GA.label(c)} was hurt and needs ${c.hurt} weeks to heal (−1 to every skill until then).`, 'bad');
       }
       // Arrest on the spot
-      if (outcome === 'disaster') {
+      if (outcome === 'disaster' && R() >= GA.level(s).escape) {
         const victim = team.slice().sort((x, y) => GA.skillOf(s, x, 'drive') - GA.skillOf(s, y, 'drive'))[0];
         arrest(s, victim, say, 'was caught at the scene');
       }
@@ -368,7 +376,7 @@
         }
       }
       if (c.weeks <= 0) {
-        const conv = clamp((c.evidence - 40) / 140 + 0.15 - (s.lawyer ? 0.2 : 0), 0.05, 0.95);
+        const conv = clamp((c.evidence - 40) / 140 + 0.15 + GA.level(s).conv - (s.lawyer ? 0.2 : 0), 0.05, 0.95);
         if (R() < conv) {
           c.status = 'gone'; c.bailed = false;
           say(`${GA.label(c)} was convicted and sent to prison.`, 'bad');
@@ -455,7 +463,7 @@
       if (t.status === 'hiding') inc *= 0.6;
       if (s.lawyer) inc *= 0.7;
       if (s.alert < 10 && ins.trait !== 'relentless') inc *= 0.5;
-      t.evidence = Math.round(t.evidence + inc);
+      t.evidence = Math.round(t.evidence + inc * GA.level(s).ev);
       // Auditors look at the businesses.
       if (ins.trait === 'auditor') {
         const fronts = s.districts.filter(d => d.front);
@@ -474,7 +482,7 @@
     const relentless = s.inspectors.some(i => i.trait === 'relentless');
     for (const c of s.crew) if (c.status === 'free' && !relentless) c.evidence = Math.max(0, c.evidence - 1);
     // Warrants and raids.
-    const wanted = s.crew.filter(c => (c.status === 'free' || c.status === 'hiding') && c.evidence >= 100);
+    const wanted = s.crew.filter(c => (c.status === 'free' || c.status === 'hiding') && c.evidence >= GA.level(s).warrant);
     if (wanted.length) {
       const tactical = s.inspectors.some(i => i.trait === 'tactical');
       const t = wanted.sort((a, b) => b.evidence - a.evidence)[0];

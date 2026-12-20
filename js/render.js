@@ -14,21 +14,47 @@
   R.set = function (state) { s = state; base = null; R.fit(); };
   R.select = id => { sel = id; };
   R.hover = id => { hover = id; };
-  R.fit = function () {
+  // The default view fits the whole city beside the panel. On phones it zooms in a little and
+  // centres on the safehouse; the player can then drag and pinch.
+  let fitK = 1;
+  R.fit = function (keep) {
     if (!cv) return;
-    const W = cv.clientWidth, H = cv.clientHeight;
-    const side = W > 860 ? 400 : 0, top = 56, bottom = W > 860 ? 10 : Math.min(H * 0.42, 340);
-    const aw = W - side - 24, ah = H - top - bottom - 16;
-    view.k = Math.max(0.2, Math.min(aw / GA.W, ah / GA.H));
-    view.x = 12 + (aw - GA.W * view.k) / 2;
-    view.y = top + 8 + (ah - GA.H * view.k) / 2;
+    const W = cv.clientWidth, H = cv.clientHeight, narrow = W <= 860;
+    const panel = document.getElementById('panel');
+    const hud = !document.getElementById('hud').hidden;
+    const side = !narrow ? 400 : 0, top = 56;
+    const bottom = narrow ? (hud && panel ? panel.getBoundingClientRect().height : Math.min(H * 0.42, 340)) : 10;
+    const aw = W - side - 24, ah = Math.max(120, H - top - bottom - 16);
+    const contain = Math.max(0.2, Math.min(aw / GA.W, ah / GA.H));
+    fitK = contain;
+    R.area = { x: 12, y: top + 8, w: aw, h: ah };
+    if (keep) { clampView(); base = null; return; }
+    view.k = narrow ? Math.min(ah / GA.H, contain * 1.9) : contain;
+    const focus = narrow && s ? s.districts[s.safehouse].c : [GA.W / 2, GA.H / 2];
+    view.x = 12 + aw / 2 - focus[0] * view.k;
+    view.y = top + 8 + ah / 2 - focus[1] * view.k;
+    clampView();
     base = null;
+  };
+  function clampView() {
+    const a = R.area; if (!a) return;
+    view.k = Math.max(fitK, Math.min(fitK * 4, view.k));
+    const mw = GA.W * view.k, mh = GA.H * view.k;
+    view.x = mw <= a.w ? a.x + (a.w - mw) / 2 : Math.min(a.x, Math.max(a.x + a.w - mw, view.x));
+    view.y = mh <= a.h ? a.y + (a.h - mh) / 2 : Math.min(a.y, Math.max(a.y + a.h - mh, view.y));
+  }
+  R.view = () => ({ x: view.x, y: view.y, k: view.k });
+  R.panBy = (dx, dy) => { view.x += dx; view.y += dy; clampView(); base = null; };
+  R.zoomAt = (px, py, f) => {
+    const [wx, wy] = R.toWorld(px, py);
+    view.k *= f; clampView();
+    view.x = px - wx * view.k; view.y = py - wy * view.k; clampView(); base = null;
   };
   R.resize = function () {
     if (!cv) return;
     dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr);
-    R.fit();
+    R.fit(true);
   };
   R.toWorld = (px, py) => [(px - view.x) / view.k, (py - view.y) / view.k];
   R.toScreen = (x, y) => [view.x + x * view.k, view.y + y * view.k];
@@ -129,12 +155,21 @@
     }
     // Labels and markers.
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
-    const fs = (view.k < 0.6 ? 8.5 : 12.5) * inv; // smaller labels on phones
+    const fs = (view.k < 0.6 ? 10 : 12.5) * inv;
+    // Labels: the selected, hovered and safehouse districts first, then skip any that would overlap.
+    const boxes = [];
+    const order = s.districts.slice().sort((a, b) => (b.id === sel) - (a.id === sel) || (b.id === hover) - (a.id === hover) || (b.id === s.safehouse) - (a.id === s.safehouse));
+    ctx.font = `650 ${fs}px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif`;
+    for (const d of order) {
+      const [x, y] = d.c, label = d.name.toUpperCase(), w = ctx.measureText(label).width + 6 * inv, h = fs * 1.25;
+      const box = [x - w / 2, y - 22 * inv - h / 2, x + w / 2, y - 22 * inv + h / 2];
+      if (boxes.some(b => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3])) continue;
+      boxes.push(box);
+      ctx.lineWidth = 3.5 * inv; ctx.strokeStyle = 'rgba(5, 8, 14, 0.9)'; ctx.strokeText(label, x, y - 22 * inv);
+      ctx.fillStyle = d.id === sel ? '#ffc35a' : 'rgba(225, 230, 240, 0.86)'; ctx.fillText(label, x, y - 22 * inv);
+    }
     for (const d of s.districts) {
       const [x, y] = d.c;
-      ctx.font = `600 ${fs}px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif`;
-      ctx.lineWidth = 3.5 * inv; ctx.strokeStyle = 'rgba(5, 8, 14, 0.9)'; ctx.strokeText(d.name.toUpperCase(), x, y - 22 * inv);
-      ctx.fillStyle = 'rgba(225, 230, 240, 0.86)'; ctx.fillText(d.name.toUpperCase(), x, y - 22 * inv);
       let ox = -((d.id === s.safehouse) + !!d.front + d.station - 1) * 10 * inv;
       const r = 7 * Math.max(1, inv * 0.9);
       if (d.id === s.safehouse) { ICON.house(x + ox, y, r); ctx.fillStyle = '#ffc35a'; ctx.fill(); ox += 20 * inv; }

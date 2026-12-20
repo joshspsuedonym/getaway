@@ -138,6 +138,17 @@ async function clearDialogs(page) {
   await page.context().close();
 }
 
+// ---------- Difficulty ----------
+{
+  const page = await newPage({ width: 1280, height: 800 });
+  await page.goto(base);
+  await page.selectOption('#level', 'hard');
+  await page.click('#b-new');
+  ok((await page.evaluate(() => window.getaway.state.level)) === 'hard', 'difficulty used');
+  ok((await page.evaluate(() => window.getaway.state.dirty)) === 14000, 'hard starts with less money');
+  await page.context().close();
+}
+
 // ---------- Phone ----------
 {
   const page = await newPage({ width: 390, height: 844 });
@@ -150,6 +161,18 @@ async function clearDialogs(page) {
   ok(box && box.y > 400, 'panel is a bottom sheet on phones');
   const topW = await page.evaluate(() => document.getElementById('top').scrollWidth <= innerWidth + 1);
   ok(topW, 'top bar fits on a phone');
+  // The map starts zoomed in, can be dragged, and the sheet folds away.
+  const k0 = await page.evaluate(() => window.getaway.view());
+  const drag = async dx => { await page.mouse.move(200, 300); await page.mouse.down(); await page.mouse.move(200 + dx, 290, { steps: 5 }); await page.mouse.up(); return page.evaluate(() => window.getaway.view()); };
+  const k1 = await drag(-80), k2 = await drag(160);
+  ok(k1.x !== k0.x || k2.x !== k1.x, 'phone: the map can be dragged');
+  ok(k0.k > 0.45, 'phone: the map starts zoomed in');
+  await page.click('#b-sheet');
+  await page.waitForTimeout(200);
+  const folded = await page.locator('#panel').boundingBox();
+  ok(folded && folded.height < 80, 'phone: the panel folds away');
+  await page.screenshot({ path: SHOTS + '10b-phone-folded.png' });
+  await page.click('#b-sheet');
   await page.locator('[data-plan]').first().click();
   await page.screenshot({ path: SHOTS + '11-phone-plan.png' });
   const go = page.locator('#modal [data-go]:not([disabled])');

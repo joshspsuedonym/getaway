@@ -31,6 +31,8 @@ You run a small crew in a city that is getting tired of you. Each week you plan 
   - Arrested crew wait for trial, and some of them talk.
   - You can fight back with a lawyer, bail, bribes for local patrols, a new safehouse, or by laying low.
 - **Events:** 15 events with choices, including a corrupt inspector, marked bills, a rival crew, a witness, a rat in the crew, a crackdown and a mayoral election.
+- **Difficulty:** Easy, Normal or Hard. Easy gives more money, slower evidence and kinder juries. Hard gives less money, faster evidence and harsher juries.
+- **Map:** drag to move it and pinch or scroll to zoom. On phones you can fold the panel away to see more of the city.
 - **Privacy:** the game saves in your browser, contacts no other websites, and has no ads, accounts or tracking.
 
 ## Running it
@@ -45,6 +47,7 @@ python3 -m http.server
 
 ```sh
 node tests/sim.mjs     # a bot plays 240 whole games; checks the numbers stay sane and the game is winnable but not easy
+LEVEL=hard node tests/sim.mjs   # the same on Easy or Hard
 node tests/e2e.mjs     # plays the game in a browser, on desktop and phone (needs Playwright)
 ```
 

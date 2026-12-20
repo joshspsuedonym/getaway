@@ -57,7 +57,7 @@ const styles = ['careful', 'normal', 'reckless'];
 const byStyle = {};
 for (let g = 0; g < N; g++) {
   const style = styles[g % 3];
-  const s = GA.newGame(1000 + g);
+  const s = GA.newGame(1000 + g, process.env.LEVEL || 'normal');
   const R = GA.rng(77 + g);
   if (s.districts.length !== 20) fail('district count');
   for (const d of s.districts) if (d.poly.length < 3) fail('bad polygon');
@@ -93,6 +93,7 @@ console.log('endings', JSON.stringify(out));
 console.log('by style', JSON.stringify(byStyle));
 console.log('average clean money', Math.round(cleanSum / N), ' average last week', (weekSum / N).toFixed(1));
 const pct = k => out[k] / N;
+if (process.env.LEVEL && process.env.LEVEL !== 'normal') { console.log(fails ? `${fails} failures` : 'all checks passed'); process.exit(fails ? 1 : 0); }
 if (pct('retired') < 0.05) fail('almost nobody wins: too hard');
 if (pct('retired') > 0.8) fail('almost everybody wins: too easy');
 if (pct('convicted') + pct('nocrew') < 0.08) fail('almost nobody loses: too easy');

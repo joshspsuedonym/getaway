@@ -43,10 +43,21 @@
 
   // ---------- Panel ----------
   const TABS = [['jobs', 'Jobs'], ['crew', 'Crew'], ['money', 'Money'], ['police', 'Police'], ['log', 'Log']];
+  // On phones the panel is a bottom sheet that can be folded down to give the map more room.
+  let sheetOpen = true;
+  function setSheet(open) {
+    sheetOpen = open;
+    $('panel').classList.toggle('min', !open);
+    const t = $('b-sheet');
+    if (t) { t.setAttribute('aria-expanded', String(open)); t.textContent = open ? 'Fold' : 'Open'; }
+    RD.fit(true);
+  }
   function tabs() {
     const warrants = s.crew.filter(c => (c.status === 'free' || c.status === 'hiding') && c.evidence >= 80).length;
     $('tabs').innerHTML = TABS.map(([k, n]) => `<button class="tab" role="tab" data-tab="${k}" aria-selected="${tab === k}">${n}${k === 'police' && warrants ? `<span class="dot" aria-label="${warrants} close to arrest">${warrants}</span>` : ''}</button>`).join('');
-    $('tabs').querySelectorAll('.tab').forEach(b => { b.onclick = () => { tab = b.dataset.tab; if (tab !== 'jobs') { sel = -1; RD.select(-1); } draw(); $('pane').scrollTop = 0; }; });
+    $('tabs').insertAdjacentHTML('beforeend', `<button class="tab sheet-t" id="b-sheet" aria-expanded="${sheetOpen}" aria-controls="pane">${sheetOpen ? 'Fold' : 'Open'}</button>`);
+    $('b-sheet').onclick = () => setSheet(!sheetOpen);
+    $('tabs').querySelectorAll('.tab[data-tab]').forEach(b => { b.onclick = () => { tab = b.dataset.tab; if (tab !== 'jobs') { sel = -1; RD.select(-1); } if (!sheetOpen) setSheet(true); draw(); $('pane').scrollTop = 0; }; });
   }
   function draw() {
     if (!s) return;
@@ -133,13 +144,13 @@
       ${c.status !== 'gone' ? `
       ${c.boss ? '' : `<div class="gauge"><span>Loyalty</span><div class="meter green"><i style="width:${c.loyalty}%"></i></div><span>${c.loyalty}</span></div>`}
       <div class="gauge"><span>Stress</span><div class="meter"><i style="width:${c.stress}%"></i></div><span>${c.stress}</span></div>
-      <div class="gauge" title="At 100 the police get a warrant."><span>Evidence</span><div class="meter red"><i style="width:${Math.min(100, c.evidence)}%"></i></div><span class="${c.evidence >= 80 ? 'bad' : ''}">${c.evidence}</span></div>
+      <div class="gauge" title="At ${GA.level(s).warrant} the police get a warrant."><span>Evidence</span><div class="meter red"><i style="width:${Math.min(100, c.evidence * 100 / GA.level(s).warrant)}%"></i></div><span class="${c.evidence >= GA.level(s).warrant * 0.8 ? 'bad' : ''}">${c.evidence}</span></div>
       ${doing}` : '<p class="small muted">No longer with the crew.</p>'}
     </div>`;
   }
   function crewView() {
     const act = s.crew.filter(c => c.status !== 'gone'), gone = s.crew.filter(c => c.status === 'gone');
-    return `<h2>Crew</h2><p class="small muted">Evidence is what the police have on each of you. At 100 they get a warrant and raid the safehouse. Cover tracks, lie low or hide to stay ahead.</p>
+    return `<h2>Crew</h2><p class="small muted">Evidence is what the police have on each of you. At ${GA.level(s).warrant} they get a warrant and raid the safehouse. Cover tracks, lie low or hide to stay ahead.</p>
       ${act.map(memberCard).join('')}
       ${gone.length ? `<h3>Gone</h3>${gone.map(memberCard).join('')}` : ''}`;
   }
@@ -173,7 +184,7 @@
       <h3>Inspectors on your case</h3>
       ${s.inspectors.map(i => { const t = s.crew.find(c => c.id === i.target); return `<div class="item"><div class="head"><b>${esc(i.name)}</b><span class="chip blue">${GA.TRAITS[i.trait]}</span></div><p class="small muted">${esc(GA.INSPECTORS.find(x => x.name === i.name).note)}</p><p class="small">${i.bribed ? `<span class="good">Paid off for ${i.bribed} more weeks.</span>` : t ? `Investigating <b>${esc(GA.label(t))}</b>.` : 'Looking for a lead.'} <span class="muted">Skill ${i.skill}/5.</span></p></div>`; }).join('')}
       <h3>Evidence against the crew</h3>
-      ${s.crew.filter(c => c.status !== 'gone').map(c => `<div class="gauge"><span>${esc(GA.label(c))}</span><div class="meter red"><i style="width:${Math.min(100, c.evidence)}%"></i></div><span class="${c.evidence >= 80 ? 'bad' : ''}">${c.evidence}</span></div>`).join('')}`;
+      ${s.crew.filter(c => c.status !== 'gone').map(c => `<div class="gauge"><span>${esc(GA.label(c))}</span><div class="meter red"><i style="width:${Math.min(100, c.evidence * 100 / GA.level(s).warrant)}%"></i></div><span class="${c.evidence >= GA.level(s).warrant * 0.8 ? 'bad' : ''}">${c.evidence}</span></div>`).join('')}`;
   }
   function logView() {
     return `<h2>Log</h2><div class="log">${s.log.map(l => `<div class="${l.kind}"><b>W${l.w}</b>${esc(l.text)}</div>`).join('')}</div>`;
@@ -328,7 +339,7 @@
     const [h, p] = titles[o.reason];
     localStorage.removeItem(SAVE);
     modal(`<span class="kicker">${o.win ? 'You win' : 'Game over'}</span><h2 id="m-title">${h}</h2><p>${esc(p)}</p>
-      <dl class="kv"><dt>Jobs pulled</dt><dd>${s.stats.jobs} (${s.stats.ok} paid off)</dd><dt>Total takings</dt><dd>${money(s.rep)}</dd><dt>Laundered</dt><dd>${money(s.laundered)}</dd><dt>Arrests</dt><dd>${s.stats.arrests}</dd><dt>City seed</dt><dd class="mono">${s.seed}</dd></dl>
+      <dl class="kv"><dt>Jobs pulled</dt><dd>${s.stats.jobs} (${s.stats.ok} paid off)</dd><dt>Total takings</dt><dd>${money(s.rep)}</dd><dt>Laundered</dt><dd>${money(s.laundered)}</dd><dt>Arrests</dt><dd>${s.stats.arrests}</dd><dt>Difficulty</dt><dd>${GA.level(s).name}</dd><dt>City seed</dt><dd class="mono">${s.seed}</dd></dl>
       <div class="btns"><button class="btn primary" data-again data-autofocus>Play again</button></div>`, c => {
       c.querySelector('[data-again]').onclick = () => { close(); s = null; $('hud').hidden = true; $('title').hidden = false; $('b-continue').hidden = true; $('seed').value = ''; };
     });
@@ -338,7 +349,7 @@
       <p>You run a small crew of robbers in a city that is getting tired of you. Every week you plan, then press <b>End week</b> and see what happened.</p>
       <h3>Jobs</h3><ul><li>Diamonds on the map are jobs; the number is the tier. Bigger jobs open up as your total takings grow.</li><li>Pick a crew and an approach. <b>Quiet</b> uses stealth and tech, <b>Loud</b> uses muscle and driving, a <b>Con</b> uses planning but needs intel.</li><li>Send someone to <b>case</b> a job first to gain intel and improve the odds.</li></ul>
       <h3>Money</h3><ul><li>Stolen money is <b>dirty</b>. The police can seize it in a raid.</li><li>Buy businesses to launder it into <b>clean</b> money. Reach ${money(GA.GOAL)} clean and you can retire and win.</li></ul>
-      <h3>The police</h3><ul><li>Inspectors build <b>evidence</b> against each crew member. At 100 they get a warrant and raid your safehouse.</li><li>Cover tracks, lie low, go into hiding, hire a lawyer, pay off patrols or move the safehouse to stay ahead.</li><li>Every job raises the <b>city alert</b>, which brings more patrols and more inspectors.</li><li>If you are convicted, the game is over.</li></ul>
+      <h3>The police</h3><ul><li>Inspectors build <b>evidence</b> against each crew member. At 100 they get a warrant and raid your safehouse (120 on Easy, 90 on Hard).</li><li>Cover tracks, lie low, go into hiding, hire a lawyer, pay off patrols or move the safehouse to stay ahead.</li><li>Every job raises the <b>city alert</b>, which brings more patrols and more inspectors.</li><li>If you are convicted, the game is over.</li></ul>
       <h3>The year</h3><p>The game lasts ${GA.WEEKS} weeks. Retire rich, survive, or get caught. It saves in your browser after every move.</p>
       </div><div class="btns"><button class="btn primary" data-close data-autofocus>Got it</button></div>`, c => { c.querySelector('[data-close]').onclick = close; });
   }
@@ -346,9 +357,10 @@
   // ---------- Map input ----------
   function initMap() {
     const cv = $('map'), tip = $('tip');
+    const pts = new Map();
     RD.init(cv);
     cv.addEventListener('mousemove', e => {
-      if (!s || !$('modal').hidden) return;
+      if (!s || !$('modal').hidden || pts.size) return;
       const id = RD.pick(e.clientX, e.clientY);
       RD.hover(id);
       if (id < 0) { tip.hidden = true; return; }
@@ -358,11 +370,36 @@
       tip.style.left = Math.min(innerWidth - 270, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
     });
     cv.addEventListener('mouseleave', () => { tip.hidden = true; RD.hover(-1); });
-    cv.addEventListener('click', e => {
-      if (!s) return;
-      const id = RD.pick(e.clientX, e.clientY);
-      sel = id === sel ? -1 : id; RD.select(sel); tab = 'jobs'; draw(); $('pane').scrollTop = 0;
+    // Tap or click picks a district; drag pans; a pinch or the mouse wheel zooms.
+    let moved = false, pinch = 0;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); moved = false; pinch = 0; });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      const prev = pts.get(e.pointerId);
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) RD.zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dist / pinch);
+        pinch = dist; moved = true; return;
+      }
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+      if (moved || Math.abs(dx) + Math.abs(dy) > 4) { moved = true; RD.panBy(dx, dy); tip.hidden = true; }
     });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (pts.size) return;
+      if (!moved && s) {
+        const id = RD.pick(e.clientX, e.clientY);
+        sel = id === sel ? -1 : id; RD.select(sel); tab = 'jobs';
+        if (sel >= 0) setSheet(true);
+        draw(); $('pane').scrollTop = 0;
+      }
+      pinch = 0;
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
+    cv.addEventListener('wheel', e => { e.preventDefault(); RD.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     addEventListener('keydown', e => {
       if (e.key === 'Escape' && !$('modal').hidden && !$('modal').querySelector('[data-next],[data-o],[data-again]')) close();
     });
@@ -383,10 +420,10 @@
     // A preview city behind the title card.
     const preview = GA.newGame(7);
     RD.set(preview);
-    $('b-new').onclick = () => { const v = parseInt($('seed').value, 10); start(GA.newGame(Number.isFinite(v) ? v : 0)); if (s.week === 1) help(); };
+    $('b-new').onclick = () => { const v = parseInt($('seed').value, 10); start(GA.newGame(Number.isFinite(v) ? v : 0, $('level').value)); if (s.week === 1) help(); };
     $('b-continue').onclick = () => { const v = load(); if (v) start(v); };
     $('b-how').onclick = help;
-    G.getaway = { get state() { return s; }, save, draw };
+    G.getaway = { get state() { return s; }, save, draw, view: () => RD.view() };
   }
   boot();
 })(window);

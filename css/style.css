@@ -29,7 +29,7 @@ h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.01em; }
 .bad { color: var(--red); }
 .warn { color: var(--amber); }
 
-#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
 
@@ -55,6 +55,8 @@ h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.01em; }
 .title-card p { color: var(--ink2); margin: 0 0 20px; }
 .title-card .btns { justify-content: center; }
 .seed { display: inline-flex; gap: 8px; align-items: center; margin-top: 16px; color: var(--ink3); font-size: 13px; }
+.setup { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+.seed select { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; color: inherit; font: inherit; }
 .seed input { width: 120px; background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
 
 /* Top bar */
@@ -75,6 +77,7 @@ h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.01em; }
 #tabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; flex: none; }
 .tab { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; padding: 11px 12px 9px; cursor: pointer; color: var(--ink2); font-weight: 650; white-space: nowrap; }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--amber); }
+.sheet-t { display: none; margin-left: auto; color: var(--amber); }
 .tab .dot { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
 #pane { overflow-y: auto; padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
 #pane h2 { font-size: 19px; }
@@ -166,5 +169,8 @@ select { background: var(--card); border: 1px solid var(--line); border-radius: 
   .meter { width: 56px; }
   #panel { top: auto; left: 0; width: auto; height: min(42vh, 340px); border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; }
   .approaches { grid-template-columns: 1fr; }
+  .sheet-t { display: inline-block; }
+  #panel.min { height: 46px; }
+  #panel.min #pane { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
