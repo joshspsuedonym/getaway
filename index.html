@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f17">
+<title>Getaway</title>
+<meta name="description" content="A survival strategy game of robbers and inspectors. Plan heists, launder the money and stay one step ahead of the police for a year.">
+<meta property="og:title" content="Getaway">
+<meta property="og:description" content="Plan heists, launder the money and stay one step ahead of the inspectors. A free browser strategy game.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0f17'/%3E%3Cpath d='M6 21h20l-3-7H9z' fill='%23ffc35a'/%3E%3Ccircle cx='11' cy='22' r='3' fill='%23e8e2d0'/%3E%3Ccircle cx='21' cy='22' r='3' fill='%23e8e2d0'/%3E%3Cpath d='M12 14l2-4h4l2 4' fill='none' stroke='%23ffc35a' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="map" aria-label="City map. Choose a district to see its jobs and businesses."></canvas>
+
+<div id="title" class="screen">
+  <div class="card title-card">
+    <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 42h44l-6-14H18z" fill="#ffc35a"/><circle cx="21" cy="44" r="6" fill="#e8e2d0"/><circle cx="43" cy="44" r="6" fill="#e8e2d0"/><path d="M23 28l4-8h10l4 8" fill="none" stroke="#ffc35a" stroke-width="3"/><circle cx="52" cy="14" r="4" fill="#4aa3ff"/><circle cx="12" cy="14" r="4" fill="#ff4b4b"/></svg>
+    <h1>Getaway</h1>
+    <p class="lede">One crew. One city. Fifty-two weeks.</p>
+    <p>Plan robberies, launder the money through front businesses and stay one step ahead of the inspectors building a case against every one of you. Get out with a clean million, or at least get out.</p>
+    <div class="btns">
+      <button id="b-new" class="btn primary">New game</button>
+      <button id="b-continue" class="btn" hidden>Continue</button>
+      <button id="b-how" class="btn ghost">How to play</button>
+    </div>
+    <label class="seed">City seed <input id="seed" inputmode="numeric" autocomplete="off"></label>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <header id="top"></header>
+  <aside id="panel" aria-label="Game panels">
+    <nav id="tabs" role="tablist"></nav>
+    <div id="pane"></div>
+  </aside>
+</div>
+
+<div id="modal" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="m-title"></div></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="tip" hidden></div>
+
+<script src="js/data.js"></script>
+<script src="js/city.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

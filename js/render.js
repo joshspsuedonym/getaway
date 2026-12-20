@@ -1,0 +1,163 @@
+// Getaway: the night map. Districts, streets, the river, heat, patrols, jobs, the safehouse and businesses.
+(function (G) {
+  'use strict';
+  const GA = G.GA;
+  const R = GA.render = {};
+  let cv, ctx, s, view = { k: 1, x: 0, y: 0 }, hover = -1, sel = -1, base = null, dpr = 1, t0 = performance.now();
+
+  R.init = function (canvas) {
+    cv = canvas; ctx = cv.getContext('2d');
+    addEventListener('resize', R.resize);
+    R.resize();
+    requestAnimationFrame(loop);
+  };
+  R.set = function (state) { s = state; base = null; R.fit(); };
+  R.select = id => { sel = id; };
+  R.hover = id => { hover = id; };
+  R.fit = function () {
+    if (!cv) return;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    const side = W > 860 ? 400 : 0, top = 56, bottom = W > 860 ? 10 : Math.min(H * 0.42, 340);
+    const aw = W - side - 24, ah = H - top - bottom - 16;
+    view.k = Math.max(0.2, Math.min(aw / GA.W, ah / GA.H));
+    view.x = 12 + (aw - GA.W * view.k) / 2;
+    view.y = top + 8 + (ah - GA.H * view.k) / 2;
+    base = null;
+  };
+  R.resize = function () {
+    if (!cv) return;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr);
+    R.fit();
+  };
+  R.toWorld = (px, py) => [(px - view.x) / view.k, (py - view.y) / view.k];
+  R.toScreen = (x, y) => [view.x + x * view.k, view.y + y * view.k];
+  R.pick = function (px, py) {
+    if (!s) return -1;
+    const p = R.toWorld(px, py);
+    if (p[0] < 0 || p[1] < 0 || p[0] > GA.W || p[1] > GA.H) return -1;
+    const d = s.districts.find(d => GA.inPoly(p, d.poly));
+    return d ? d.id : -1;
+  };
+
+  function path(poly) { ctx.beginPath(); poly.forEach((v, i) => i ? ctx.lineTo(v[0], v[1]) : ctx.moveTo(v[0], v[1])); ctx.closePath(); }
+
+  // The static layer: districts, streets and the river. Redrawn only when the view changes.
+  function drawBase() {
+    base = document.createElement('canvas');
+    base.width = cv.width; base.height = cv.height;
+    const c = ctx; ctx = base.getContext('2d');
+    ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
+    ctx.fillStyle = '#0b0f17'; ctx.fillRect(-50, -50, GA.W + 100, GA.H + 100);
+    for (const d of s.districts) {
+      path(d.poly); ctx.fillStyle = GA.DTYPES[d.type].fill; ctx.fill();
+      // Street grid, clipped to the district.
+      ctx.save(); path(d.poly); ctx.clip();
+      ctx.translate(d.c[0], d.c[1]); ctx.rotate(d.street);
+      const gap = d.type === 'suburbs' ? 26 : d.type === 'financial' || d.type === 'oldtown' ? 15 : d.type === 'industrial' || d.type === 'docks' || d.type === 'airport' ? 34 : 20;
+      ctx.strokeStyle = 'rgba(255, 196, 120, 0.10)'; ctx.lineWidth = 1.1 / view.k * 0.9 + 0.5;
+      ctx.beginPath();
+      for (let x = -260; x <= 260; x += gap) { ctx.moveTo(x, -260); ctx.lineTo(x, 260); }
+      for (let y = -260; y <= 260; y += gap * (d.type === 'oldtown' ? 0.8 : 1.3)) { ctx.moveTo(-260, y); ctx.lineTo(260, y); }
+      ctx.stroke();
+      // Lit windows.
+      ctx.fillStyle = 'rgba(255, 210, 140, 0.16)';
+      for (let i = 0; i < 26; i++) {
+        const a = Math.sin(d.id * 97 + i * 13.7) * 220, b = Math.cos(d.id * 31 + i * 7.3) * 220;
+        ctx.fillRect(a, b, 2.2, 2.2);
+      }
+      ctx.restore();
+    }
+    // River.
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const river = () => { ctx.beginPath(); s.river.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
+    river(); ctx.strokeStyle = '#0a1a2a'; ctx.lineWidth = 30; ctx.stroke();
+    river(); ctx.strokeStyle = '#0f2740'; ctx.lineWidth = 22; ctx.stroke();
+    river(); ctx.strokeStyle = 'rgba(120, 170, 220, 0.12)'; ctx.lineWidth = 2; ctx.setLineDash([6, 10]); ctx.stroke(); ctx.setLineDash([]);
+    // Bridges every few segments.
+    ctx.strokeStyle = 'rgba(220, 200, 160, 0.35)'; ctx.lineWidth = 4;
+    for (let i = 2; i < s.river.length - 1; i += 4) {
+      const [x, y] = s.river[i];
+      ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x, y + 18); ctx.stroke();
+    }
+    // District borders.
+    for (const d of s.districts) { path(d.poly); ctx.strokeStyle = 'rgba(160, 175, 210, 0.28)'; ctx.lineWidth = 1.4; ctx.stroke(); }
+    ctx = c;
+  }
+
+  const ICON = {
+    house: (x, y, r) => { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.7, y); ctx.lineTo(x + r * 0.7, y + r * 0.8); ctx.lineTo(x - r * 0.7, y + r * 0.8); ctx.lineTo(x - r * 0.7, y); ctx.closePath(); },
+    star: (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); },
+    diamond: (x, y, r) => { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); },
+  };
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!s || !cv.width) return;
+    if (!base || base.width !== cv.width) drawBase();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(base, 0, 0);
+    ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
+    const tt = (now - t0) / 1000;
+    const inv = 1 / view.k;
+    // Heat glow.
+    for (const d of s.districts) if (d.heat > 2) {
+      ctx.save(); path(d.poly); ctx.clip();
+      const g = ctx.createRadialGradient(d.c[0], d.c[1], 4, d.c[0], d.c[1], 120);
+      g.addColorStop(0, `rgba(255, 70, 50, ${Math.min(0.55, d.heat / 140)})`); g.addColorStop(1, 'rgba(255, 70, 50, 0)');
+      ctx.fillStyle = g; ctx.fillRect(d.c[0] - 130, d.c[1] - 130, 260, 260);
+      ctx.restore();
+    }
+    // Hover and selection.
+    for (const id of [hover, sel]) if (id >= 0 && s.districts[id]) {
+      path(s.districts[id].poly);
+      ctx.fillStyle = id === sel ? 'rgba(255, 200, 90, 0.10)' : 'rgba(255, 255, 255, 0.05)'; ctx.fill();
+      ctx.strokeStyle = id === sel ? '#ffc35a' : 'rgba(255,255,255,0.45)'; ctx.lineWidth = (id === sel ? 2.4 : 1.4) * inv; ctx.stroke();
+    }
+    // Patrol cars: blue and red dots circling each district's centre.
+    for (const d of s.districts) {
+      const n = Math.round(d.patrol / 22);
+      for (let i = 0; i < n; i++) {
+        const a = tt * (0.25 + (i % 3) * 0.08) * (i % 2 ? 1 : -1) + i * 2.1 + d.id;
+        const rr = 26 + (i * 9) % 30;
+        const x = d.c[0] + Math.cos(a) * rr, y = d.c[1] + Math.sin(a) * rr * 0.7;
+        const on = Math.sin(tt * 6 + i * 1.7 + d.id) > 0;
+        ctx.fillStyle = on ? '#4aa3ff' : '#ff4b4b';
+        ctx.beginPath(); ctx.arc(x, y, 2.6 * Math.max(1, inv * 0.8), 0, 7); ctx.fill();
+      }
+    }
+    // Labels and markers.
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    const fs = (view.k < 0.6 ? 8.5 : 12.5) * inv; // smaller labels on phones
+    for (const d of s.districts) {
+      const [x, y] = d.c;
+      ctx.font = `600 ${fs}px ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif`;
+      ctx.lineWidth = 3.5 * inv; ctx.strokeStyle = 'rgba(5, 8, 14, 0.9)'; ctx.strokeText(d.name.toUpperCase(), x, y - 22 * inv);
+      ctx.fillStyle = 'rgba(225, 230, 240, 0.86)'; ctx.fillText(d.name.toUpperCase(), x, y - 22 * inv);
+      let ox = -((d.id === s.safehouse) + !!d.front + d.station - 1) * 10 * inv;
+      const r = 7 * Math.max(1, inv * 0.9);
+      if (d.id === s.safehouse) { ICON.house(x + ox, y, r); ctx.fillStyle = '#ffc35a'; ctx.fill(); ox += 20 * inv; }
+      if (d.front) { ctx.beginPath(); ctx.arc(x + ox, y, r * 0.9, 0, 7); ctx.fillStyle = '#3fbf7f'; ctx.fill(); ctx.fillStyle = '#062014'; ctx.font = `700 ${r * 1.3}px ui-sans-serif, system-ui, sans-serif`; ctx.fillText('$', x + ox, y + 0.5); ox += 20 * inv; }
+      if (d.station) { ICON.star(x + ox, y, r); ctx.fillStyle = '#4aa3ff'; ctx.fill(); }
+    }
+    // Jobs.
+    const planned = new Set(s.plans.map(p => p.job));
+    const byD = {};
+    for (const j of s.jobs) (byD[j.d] ||= []).push(j);
+    for (const id in byD) {
+      const d = s.districts[id];
+      byD[id].forEach((j, i) => {
+        const t = GA.JOB[j.tpl];
+        const x = d.c[0] - (byD[id].length - 1) * 9 * inv + i * 18 * inv, y = d.c[1] + 22 * inv;
+        const r = 7.5 * Math.max(1, inv * 0.9);
+        ICON.diamond(x, y, r);
+        ctx.fillStyle = j.locked ? 'rgba(120, 125, 140, 0.55)' : planned.has(j.id) ? '#ffc35a' : '#e8e2d0';
+        ctx.fill();
+        if (planned.has(j.id)) { ctx.lineWidth = 2 * inv; ctx.strokeStyle = '#ffc35a'; ctx.beginPath(); ctx.arc(x, y, r + 4 * inv + Math.sin(tt * 4) * 1.5 * inv, 0, 7); ctx.stroke(); }
+        ctx.fillStyle = '#10131a'; ctx.font = `800 ${r * 1.15}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.fillText(String(t.tier), x, y + 0.5);
+      });
+    }
+  }
+})(window);
