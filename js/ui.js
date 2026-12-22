@@ -249,8 +249,8 @@
       const a = GA.APP[app];
       const heat = t.heat * a.heat;
       c.innerHTML = `
-        <span class="kicker">Tier ${t.tier} · ${esc(dname(job.d))}</span>
         <h2 id="m-title">${esc(t.name)}</h2>
+        <p class="meta">Tier ${t.tier} · ${esc(dname(job.d))}</p>
         <p>${esc(t.desc)}</p>
         <dl class="kv"><dt>Take</dt><dd>${money(job.pay)} before the crew’s 20% cut</dd><dt>Difficulty</dt><dd>${job.diff}</dd><dt>Patrols</dt><dd>${Math.round(s.districts[job.d].patrol)}</dd><dt>Intel</dt><dd>${job.intel} of 2</dd></dl>
         <h3 class="small muted">Approach</h3>
@@ -310,7 +310,7 @@
   }
   function reportDialog(rep) {
     const lines = rep.lines.length ? rep.lines : [{ text: 'A quiet week.', kind: '' }];
-    modal(`<span class="kicker">Week ${rep.week} report</span><h2 id="m-title">${s.over ? 'The end' : 'What happened'}</h2>
+    modal(`<h2 id="m-title">${s.over ? 'The end' : 'What happened'}</h2><p class="meta">Week ${rep.week} report</p>
       <div class="report">${lines.map(l => `<div class="${l.kind}">${esc(l.text)}</div>`).join('')}</div>
       <div class="btns"><button class="btn primary" data-next data-autofocus>Continue</button></div>`, c => {
       c.querySelector('[data-next]').onclick = () => { close(); next(); };
@@ -322,7 +322,7 @@
   }
   function eventDialog() {
     const ev = s.events[0], e = GA.EVT[ev.id];
-    modal(`<span class="kicker">Week ${s.week}</span><h2 id="m-title">${esc(e.title)}</h2><p>${esc(GA.eventText(s, ev))}</p>
+    modal(`<h2 id="m-title">${esc(e.title)}</h2><p class="meta">Week ${s.week}</p><p>${esc(GA.eventText(s, ev))}</p>
       <div class="opts">${e.opts.map((o, i) => `<button class="opt" data-o="${i}" ${o.cost && s.dirty + s.clean < o.cost ? 'disabled' : ''}><b>${esc(o.t)}</b></button>`).join('')}</div>`, c => {
       c.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => {
         const out = GA.resolveEvent(s, 0, +b.dataset.o);
@@ -338,10 +338,10 @@
     const titles = { retired: ['You got away', `You walked away with ${money(s.clean)} of clean money in week ${o.week}. Somewhere warm, nobody knows your name.`], survived: ['Still free', `A year has passed and nobody has put you in a cell. You have ${money(s.clean)} of clean money: not the million, but you are still free.`], convicted: ['Convicted', `In week ${o.week} a jury found you guilty. The inspectors finally closed the case.`], nocrew: ['Alone', `By week ${o.week} everyone in the crew was gone or in custody. You cannot do this alone.`] };
     const [h, p] = titles[o.reason];
     localStorage.removeItem(SAVE);
-    modal(`<span class="kicker">${o.win ? 'You win' : 'Game over'}</span><h2 id="m-title">${h}</h2><p>${esc(p)}</p>
+    modal(`<h2 id="m-title">${h}</h2><p class="meta">${o.win ? 'You win' : 'Game over'}</p><p>${esc(p)}</p>
       <dl class="kv"><dt>Jobs pulled</dt><dd>${s.stats.jobs} (${s.stats.ok} paid off)</dd><dt>Total takings</dt><dd>${money(s.rep)}</dd><dt>Laundered</dt><dd>${money(s.laundered)}</dd><dt>Arrests</dt><dd>${s.stats.arrests}</dd><dt>Difficulty</dt><dd>${GA.level(s).name}</dd><dt>City seed</dt><dd class="mono">${s.seed}</dd></dl>
       <div class="btns"><button class="btn primary" data-again data-autofocus>Play again</button></div>`, c => {
-      c.querySelector('[data-again]').onclick = () => { close(); s = null; $('hud').hidden = true; $('title').hidden = false; $('b-continue').hidden = true; $('seed').value = ''; };
+      c.querySelector('[data-again]').onclick = () => { close(); s = null; $('hud').hidden = true; $('title').hidden = false; $('b-continue').hidden = true; $('seed').value = ''; RD.fit(); };
     });
   }
   function help() {

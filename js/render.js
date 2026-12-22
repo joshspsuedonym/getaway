@@ -22,7 +22,7 @@
     const W = cv.clientWidth, H = cv.clientHeight, narrow = W <= 860;
     const panel = document.getElementById('panel');
     const hud = !document.getElementById('hud').hidden;
-    const side = !narrow ? 400 : 0, top = 56;
+    const side = !narrow && hud ? 400 : 0, top = hud ? 56 : 0;
     const bottom = narrow ? (hud && panel ? panel.getBoundingClientRect().height : Math.min(H * 0.42, 340)) : 10;
     const aw = W - side - 24, ah = Math.max(120, H - top - bottom - 16);
     const contain = Math.max(0.2, Math.min(aw / GA.W, ah / GA.H));
@@ -108,6 +108,18 @@
     }
     // District borders.
     for (const d of s.districts) { path(d.poly); ctx.strokeStyle = 'rgba(160, 175, 210, 0.28)'; ctx.lineWidth = 1.4; ctx.stroke(); }
+    // Fade the city's rectangular edge into the night instead of ending on a hard line.
+    ctx.globalCompositeOperation = 'destination-out';
+    const f = 70, edge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0, 0, 0, 1)'); g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
+    };
+    edge(0, 0, f, 0, -60, -60, f + 60, GA.H + 120);
+    edge(GA.W, 0, GA.W - f, 0, GA.W - f, -60, f + 60, GA.H + 120);
+    edge(0, 0, 0, f, -60, -60, GA.W + 120, f + 60);
+    edge(0, GA.H, 0, GA.H - f, -60, GA.H - f, GA.W + 120, f + 60);
+    ctx.globalCompositeOperation = 'source-over';
     ctx = c;
   }
 
